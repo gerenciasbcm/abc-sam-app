@@ -379,11 +379,12 @@ body {
 .stat-change { font-size: 11px; color: var(--text3); margin-top: 5px; font-family: var(--font-mono); }
 
 .despesas-toggle {
-  background: none; border: none; cursor: pointer; padding: 2px 5px;
-  color: var(--text3); font-size: 11px; line-height: 1; border-radius: 2px;
-  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease;
+  background: var(--surface2); border: 1px solid var(--border); cursor: pointer;
+  width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+  color: var(--text2); font-size: 11px; line-height: 1; border-radius: 5px;
+  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.despesas-toggle:hover { color: var(--text); background: var(--surface2); }
+.despesas-toggle:hover { color: var(--text); background: var(--samsung-grey3); border-color: var(--samsung-grey4); }
 .despesas-toggle[aria-expanded="true"] { transform: rotate(180deg); }
 .despesas-detail {
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
