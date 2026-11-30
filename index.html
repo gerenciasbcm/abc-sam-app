@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="ABC SAM">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ABC SAM — Sistema de Fechamento</title>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add("embed")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
@@ -667,6 +668,42 @@ body {
   .semanas-grid { grid-template-columns: 1fr; }
   .stat-value { font-size: 18px; }
 }
+
+/* ===================== MODO EMBUTIDO (dentro do painel ABC SAM): mesmo tema claro ===================== */
+html.embed {
+  --samsung-blue:#2954E5; --samsung-blue-lt:#2954E5; --samsung-blue-dk:#1B3FB8;
+  --samsung-grey1:#FFFFFF; --samsung-grey2:#F8FAFC; --samsung-grey3:#EEF2F7; --samsung-grey4:#D3D9E3;
+  --samsung-grey5:#8A94A6; --samsung-grey6:#5B6577; --samsung-line:#E4E8EF; --samsung-white:#101828;
+  --green:#0E8A5C; --red:#D92D45; --amber:#B86E00;
+  --bg:#F4F6FA; --surface:#FFFFFF; --surface2:#F8FAFC; --border:#E4E8EF; --accent:#2954E5;
+  --text:#101828; --text2:#5B6577; --text3:#8A94A6;
+  --font-mono:'Inter',system-ui,sans-serif;
+}
+html.embed body { background:var(--bg); font-feature-settings:'cv11','tnum'; }
+html.embed .sidebar, html.embed .topbar, html.embed .sidebar-overlay { display:none !important; }
+html.embed .main { margin-left:0; padding:30px 36px 56px; min-height:0; max-width:1280px; margin-inline:auto; }
+html.embed .page-header { border-bottom:0; padding-bottom:0; margin-bottom:22px; align-items:flex-end; }
+html.embed .page-title { font-size:24px; font-weight:600; letter-spacing:-.02em; }
+html.embed .page-sub { font-size:14px; color:var(--text2); }
+html.embed .stat-card, html.embed .table-wrap, html.embed .info-card, html.embed .semana-card, html.embed .lucro-real-pill {
+  border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.05); background:#fff; border:1px solid var(--border);
+}
+html.embed .stat-card::before, html.embed .semana-card::before { display:none; }
+html.embed .stat-card:hover, html.embed .semana-card:hover { box-shadow:0 8px 20px -6px rgba(16,24,40,.12); border-color:#D3D9E3; }
+html.embed .semana-card.active { background:#EAF0FF; border-color:#C7D6FF; }
+html.embed .table-header-bar { background:#fff; border-bottom:1px solid var(--border); }
+html.embed .data-table th { background:#F8FAFC; font-size:12.5px; font-weight:500; text-transform:none; letter-spacing:0; color:var(--text3); }
+html.embed .data-table td { border-bottom:1px solid #EEF1F6; }
+html.embed .data-table tr:hover td { background:#F8FAFD; }
+html.embed .select-styled, html.embed .table-search, html.embed .btn-page, html.embed .despesas-toggle {
+  background:#fff; border:1px solid #D3D9E3; border-radius:9px; color:var(--text);
+}
+html.embed .select-styled:focus, html.embed .table-search:focus { border-color:#3B6BF5; box-shadow:0 0 0 3px rgba(41,84,229,.16); outline:none; }
+html.embed .badge-red   { background:#FDECEF; color:#B42336; }
+html.embed .badge-amber { background:#FFF4DC; color:#9A5B00; }
+html.embed .badge-blue  { background:#EAF0FF; color:#2243C9; }
+html.embed .stat-value.blue { color:#2954E5; }
+@media (max-width:900px) { html.embed .main { padding:20px 14px 40px; } }
 </style>
 </head>
 <body>
@@ -1002,6 +1039,7 @@ function enterApp(found) {
   document.getElementById('user-display').textContent   = found.name;
   document.getElementById('user-avatar').textContent    = found.name[0].toUpperCase();
   initApp();
+  if (EMBED) window.parent.postMessage({ type: 'abc-entered' }, location.origin);
 }
 
 if (EMBED) {
@@ -1018,6 +1056,11 @@ if (EMBED) {
     } catch (e) {
       document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif;color:#aaa">Sem permissão para ver o fechamento.</p>';
     }
+  });
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'abc-nav' || !currentUser) return;
+    const alvo = document.querySelector('.nav-item[data-page="' + String(ev.data.page).replace(/[^a-z]/g, '') + '"]');
+    if (alvo) alvo.click();
   });
   window.parent.postMessage({ type: 'abc-ready' }, location.origin);
 }
