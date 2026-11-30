@@ -133,7 +133,7 @@ body {
   width: 100%; background: var(--samsung-grey2);
   border: 1px solid var(--border); border-radius: 2px;
   padding: 12px 14px; color: var(--text);
-  font-family: 'Inter', sans-serif; font-size: 16px;
+  font-family: 'Inter', sans-serif; font-size: 16px; /* 16px evita zoom no iOS */
   outline: none; transition: border-color 0.15s;
 }
 .form-input:focus { border-color: var(--samsung-blue); }
@@ -519,8 +519,11 @@ body {
 
 /* ===================== RESPONSIVE — MOBILE ===================== */
 @media (max-width: 768px) {
+  /* Show topbar, hide desktop sidebar logo */
   .topbar { display: flex; }
   .sidebar-logo { display: none; }
+
+  /* Sidebar slides over as drawer */
   .sidebar {
     top: 0;
     transform: translateX(-100%);
@@ -528,22 +531,46 @@ body {
     box-shadow: 4px 0 24px rgba(0,0,0,0.5);
   }
   .sidebar.open { transform: translateX(0); }
+
+  /* Main pushed below topbar */
   .main {
     margin-left: 0;
     padding: 16px 14px;
     padding-top: calc(var(--topbar-h) + 16px);
   }
+
+  /* Login box */
   .login-box { padding: 32px 24px; }
+
+  /* Stats 2 col */
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat-value { font-size: 16px; }
+
+  /* Resumo single col */
   .resumo-grid { grid-template-columns: 1fr; }
+
+  /* Semanas: 2 col scroll */
   .semanas-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* Page header stacks */
   .page-header { flex-direction: column; align-items: flex-start; }
   .page-title { font-size: 17px; }
+
+  /* Table search full width */
   .table-search { width: 100%; }
   .table-header-bar { flex-direction: column; align-items: flex-start; }
-  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: none; }
+
+  /* Tables scroll horizontally with momentum */
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: none;
+  }
+
+  /* Bigger tap targets on table rows */
   .data-table td, .data-table th { padding: 10px 12px; }
+
+  /* Info rows */
   .info-row { flex-direction: column; align-items: flex-start; gap: 2px; }
   .info-row-value { text-align: left; }
 }
@@ -803,7 +830,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.url.includes('googleapis.com')) return;
+  if (e.request.url.includes('googleapis.com')) return; // never cache API calls
   e.respondWith(
     fetch(e.request).catch(() => caches.match(e.request))
   );
@@ -837,6 +864,7 @@ document.getElementById('btn-install-dismiss').addEventListener('click', () => {
   document.getElementById('install-banner').classList.remove('show');
 });
 
+// Hide banner after install
 window.addEventListener('appinstalled', () => {
   document.getElementById('install-banner').classList.remove('show');
   deferredPrompt = null;
@@ -868,6 +896,7 @@ hamburger.addEventListener('click', () => {
 
 overlay.addEventListener('click', closeSidebar);
 
+// Close on escape key
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSidebar();
 });
@@ -925,6 +954,7 @@ document.querySelectorAll('.nav-item').forEach(item => {
     document.getElementById('topbar-page-title').textContent = PAGE_TITLES[page] || '';
     closeSidebar();
     navigateTo(page);
+    // scroll to top
     window.scrollTo({top:0, behavior:'smooth'});
   });
 });
@@ -1099,10 +1129,7 @@ async function navigateTo(page) {
 
   try {
     if (page === 'dashboard') {
-      const data = await loadNov();
-      renderDashStats(data);
-      storeAndBuildTable(data,'dash-table-container',null,'dash-search','dash-count',osColumns);
-      document.getElementById('dash-sub').textContent = `Novembro 2026 · ${data.length} registros`;
+      await loadDashboard(document.getElementById('dash-mes').value);
     }
     if (page === 'novembro') {
       const data = await loadNov();
@@ -1119,9 +1146,19 @@ async function navigateTo(page) {
     if (page === 'pecas')     await renderPecas();
     if (page === 'cortesias') await renderCortesias('NOVEMBRO');
   } catch(err) {
+    loaded[page] = false; // permite tentar novamente
+    const isPrivate = err.message && (err.message.includes('403') || err.message.includes('401'));
+    const msg = isPrivate
+      ? `A planilha não está compartilhada publicamente.<br><small style="font-size:11px;color:var(--text3)">Acesse a planilha → Compartilhar → "Qualquer pessoa com o link" → Leitor. Depois recarregue a página.</small>`
+      : `Erro ao carregar dados.<br><small style="font-size:11px;color:var(--text3)">${err.message}</small>`;
     const container = document.getElementById(`${page}-table-container`)
                    || document.getElementById(`${page}-container`);
-    if (container) container.innerHTML = `<div class="loading-state" style="color:var(--red)">Erro ao carregar dados. Verifique a chave API.<br><small style="font-size:11px;color:var(--text3)">${err.message}</small></div>`;
+    if (container) container.innerHTML = `<div class="loading-state" style="color:var(--red)">${msg}</div>`;
+    // limpa spinners dos stat cards do dashboard se for erro nessa página
+    if (page === 'dashboard') {
+      const statsGrid = document.getElementById('stats-grid');
+      if (statsGrid) statsGrid.querySelectorAll('.stat-value').forEach(el => { if (el.querySelector('.spinner')) el.innerHTML = '<span style="color:var(--text3)">—</span>'; });
+    }
   }
 }
 
@@ -1150,6 +1187,92 @@ function renderDashStats(data) {
   `;
 }
 
+const DASH_MONTH_LABELS = { NOVEMBRO: 'Novembro 2026', OUTUBRO: 'Outubro 2026' };
+
+async function loadDashboard(month) {
+  const subEl = document.getElementById('dash-sub');
+  const label = DASH_MONTH_LABELS[month] || DASH_MONTH_LABELS.NOVEMBRO;
+  subEl.textContent = 'Carregando dados da planilha...';
+  document.getElementById('stats-grid').querySelectorAll('.stat-value').forEach(el => el.innerHTML = '<div class="spinner"></div>');
+  try {
+    const data = month === 'OUTUBRO' ? await loadOut() : await loadNov();
+    renderDashStats(data);
+    storeAndBuildTable(data,'dash-table-container',null,'dash-search','dash-count',osColumns);
+    subEl.textContent = `${label} · ${data.length} registros`;
+  } catch(err) {
+    const isPrivate = err.message && (err.message.includes('403') || err.message.includes('401'));
+    const msg = isPrivate
+      ? `A planilha não está compartilhada publicamente.<br><small style="font-size:11px;color:var(--text3)">Acesse a planilha → Compartilhar → "Qualquer pessoa com o link" → Leitor. Depois recarregue a página.</small>`
+      : `Erro ao carregar dados.<br><small style="font-size:11px;color:var(--text3)">${err.message}</small>`;
+    document.getElementById('dash-table-container').innerHTML = `<div class="loading-state" style="color:var(--red)">${msg}</div>`;
+    document.getElementById('stats-grid').querySelectorAll('.stat-value').forEach(el => { if (el.querySelector('.spinner')) el.innerHTML = '<span style="color:var(--text3)">—</span>'; });
+    subEl.textContent = label;
+  }
+}
+
+document.getElementById('dash-mes').addEventListener('change', (e) => {
+  loadDashboard(e.target.value);
+});
+
+function buildTrendChart(labels, receita, custo, lucro) {
+  const W = 760, H = 320, padL = 54, padR = 16, padT = 16, padB = 36;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const allVals = [...receita, ...custo, ...lucro, 0];
+  const maxV = Math.max(...allVals);
+  const minV = Math.min(...allVals);
+  const range = (maxV - minV) || 1;
+  const n = labels.length;
+  const x = i => n > 1 ? padL + (i / (n - 1)) * plotW : padL + plotW / 2;
+  const y = v => padT + (maxV - v) / range * plotH;
+  const zeroY = y(0);
+  const barW = Math.min(plotW / n * 0.4, 34);
+
+  let bars = '';
+  lucro.forEach((v, i) => {
+    const bx = x(i) - barW / 2;
+    const by = v >= 0 ? y(v) : zeroY;
+    const bh = Math.max(Math.abs(y(v) - zeroY), 1);
+    const color = v >= 0 ? 'var(--green)' : 'var(--red)';
+    bars += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${color}" opacity="0.85" rx="2"><title>${labels[i]} — Lucro líquido: ${fmtBRLPlain(v)}</title></rect>`;
+  });
+
+  const linePath = vals => vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const dots = (vals, color, label) => vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="${color}" stroke="var(--surface)" stroke-width="1.5"><title>${labels[i]} — ${label}: ${fmtBRLPlain(v)}</title></circle>`).join('');
+
+  let gridLines = '';
+  const steps = 4;
+  for (let s = 0; s <= steps; s++) {
+    const val = minV + (range / steps) * s;
+    const yy = y(val);
+    gridLines += `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
+    gridLines += `<text x="${padL - 8}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text3)">${(val / 1000).toFixed(0)}k</text>`;
+  }
+
+  const xLabels = labels.map((l, i) => `<text x="${x(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="var(--text3)">${l}</text>`).join('');
+  const zeroLine = `<line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="var(--text3)" stroke-width="1" stroke-dasharray="3,3"/>`;
+
+  return `
+  <div class="info-card" style="margin-bottom:20px">
+    <div class="info-card-title">Indicadores — Receita, custo e lucro líquido por mês</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 14px;font-size:12px;color:var(--text2)">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--samsung-blue);margin-right:4px;vertical-align:-1px"></span>Receita</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--amber);margin-right:4px;vertical-align:-1px"></span>Custo das peças</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--green);margin-right:4px;vertical-align:-1px"></span>Lucro líquido (positivo)</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--red);margin-right:4px;vertical-align:-1px"></span>Lucro líquido (negativo)</span>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+      ${gridLines}
+      ${zeroLine}
+      ${bars}
+      <path d="${linePath(receita)}" fill="none" stroke="var(--samsung-blue)" stroke-width="2.5"/>
+      ${dots(receita, 'var(--samsung-blue)', 'Receita')}
+      <path d="${linePath(custo)}" fill="none" stroke="var(--amber)" stroke-width="2.5"/>
+      ${dots(custo, 'var(--amber)', 'Custo das peças')}
+      ${xLabels}
+    </svg>
+  </div>`;
+}
+
 async function renderResumo() {
   try {
     const rows = await fetchSheet('RESUMO GERAL!A1:Z50');
@@ -1160,7 +1283,29 @@ async function renderResumo() {
       }
     });
     html += '</div>';
-    document.getElementById('resumo-container').innerHTML = html;
+
+    let chartHtml = '';
+    const headerIdx = rows.findIndex(r => r[0] === 'Mês');
+    if (headerIdx >= 0) {
+      const header = rows[headerIdx];
+      const colReceita = header.indexOf('Total entradas');
+      const colCusto = header.indexOf('Custo das peças');
+      const colLucro = header.indexOf('Resultado (entradas - saídas)');
+      if (colReceita >= 0 && colCusto >= 0 && colLucro >= 0) {
+        const labels = [], receita = [], custo = [], lucro = [];
+        for (let i = headerIdx + 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r[0] || /^total$/i.test(r[0].trim())) break;
+          labels.push(r[0].replace(/\s*\(parcial.*\)/i, '').substring(0, 3));
+          receita.push(parseNum(r[colReceita]));
+          custo.push(parseNum(r[colCusto]));
+          lucro.push(parseNum(r[colLucro]));
+        }
+        if (labels.length) chartHtml = buildTrendChart(labels, receita, custo, lucro);
+      }
+    }
+
+    document.getElementById('resumo-container').innerHTML = chartHtml + html;
   } catch(e) {
     document.getElementById('resumo-container').innerHTML = '<div class="loading-state" style="color:var(--red)">Erro ao carregar.</div>';
   }
@@ -1267,6 +1412,7 @@ document.getElementById('pecas-mes').onchange = async function() {
 // ===================== INIT =====================
 async function initApp() {
   await navigateTo('dashboard');
+  // badge for Para Decidir
   const data = await loadNov();
   const n = data.filter(r =>
     (r[17]||'').toLowerCase().includes('decidir') ||
