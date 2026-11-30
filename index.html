@@ -903,6 +903,38 @@ document.addEventListener('keydown', e => {
 
 // ===================== LOGIN =====================
 let currentUser = null;
+const SESSION_KEY  = 'abcsam_session';
+const SESSION_DAYS = 30;
+
+function saveSession(found) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: found.user, exp: Date.now() + SESSION_DAYS*24*60*60*1000 }));
+  } catch(e) {}
+}
+
+function clearSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+}
+
+function enterApp(found) {
+  currentUser = found;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display   = 'block';
+  document.getElementById('user-display').textContent   = found.name;
+  document.getElementById('user-avatar').textContent    = found.name[0].toUpperCase();
+  initApp();
+}
+
+function trySessionRestore() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || !saved.user || !saved.exp || Date.now() > saved.exp) { clearSession(); return; }
+    const found = USERS.find(x => x.user === saved.user);
+    if (found) enterApp(found); else clearSession();
+  } catch(e) { clearSession(); }
+}
 
 document.getElementById('btn-login').addEventListener('click', doLogin);
 document.getElementById('input-pass').addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
@@ -913,12 +945,8 @@ function doLogin() {
   const p = document.getElementById('input-pass').value;
   const found = USERS.find(x => x.user === u && x.pass === p);
   if (found) {
-    currentUser = found;
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('app-screen').style.display   = 'block';
-    document.getElementById('user-display').textContent   = found.name;
-    document.getElementById('user-avatar').textContent    = found.name[0].toUpperCase();
-    initApp();
+    saveSession(found);
+    enterApp(found);
   } else {
     document.getElementById('login-error').style.display = 'block';
     document.getElementById('input-pass').select();
@@ -927,6 +955,7 @@ function doLogin() {
 
 document.getElementById('btn-logout').addEventListener('click', () => {
   currentUser = null;
+  clearSession();
   document.getElementById('app-screen').style.display   = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('input-pass').value = '';
@@ -936,6 +965,8 @@ document.getElementById('btn-logout').addEventListener('click', () => {
   novLoaded = false; outLoaded = false; novData = []; outData = [];
   cache = {}; tableState = {};
 });
+
+trySessionRestore();
 
 // ===================== NAV =====================
 const PAGE_TITLES = {
