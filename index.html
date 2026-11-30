@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>ABC SAM — Sistema de Fechamento</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <!-- PWA Manifest inline -->
 <script id="pwa-manifest-data" type="application/json">
@@ -35,30 +35,32 @@
 
 :root {
   --samsung-blue:    #1428A0;
-  --samsung-blue-lt: #1D35C0;
+  --samsung-blue-lt: #3B5BDB;
   --samsung-blue-dk: #0D1E78;
   --samsung-black:   #000000;
-  --samsung-grey1:   #161616;
-  --samsung-grey2:   #1E1E1E;
-  --samsung-grey3:   #272727;
-  --samsung-grey4:   #333333;
-  --samsung-grey5:   #666666;
-  --samsung-grey6:   #999999;
-  --samsung-line:    #2C2C2C;
-  --samsung-white:   #FFFFFF;
-  --green:  #00C07F;
-  --red:    #FF4D4D;
-  --amber:  #FFAA00;
-  --bg:       var(--samsung-black);
+  --samsung-grey1:   #15151A;
+  --samsung-grey2:   #1C1C22;
+  --samsung-grey3:   #26262E;
+  --samsung-grey4:   #34343E;
+  --samsung-grey5:   #6E6E7A;
+  --samsung-grey6:   #9D9DA8;
+  --samsung-line:    #2A2A33;
+  --samsung-white:   #F5F5F7;
+  --green:  #2BD9A0;
+  --red:    #FF5C6C;
+  --amber:  #F5B544;
+  --bg:       #0A0A0D;
   --surface:  var(--samsung-grey1);
   --surface2: var(--samsung-grey2);
   --border:   var(--samsung-line);
   --accent:   var(--samsung-blue);
+  --accent-grad: linear-gradient(135deg, #3B5BDB 0%, #1428A0 55%, #0D1E78 100%);
   --text:     var(--samsung-white);
   --text2:    var(--samsung-grey6);
-  --text3:    #444444;
+  --text3:    #52525C;
   --sidebar-w: 230px;
   --topbar-h:  52px;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 }
 
 body {
@@ -73,6 +75,14 @@ body {
   overflow-x: hidden;
 }
 
+/* Figuras monetárias ganham a fonte monoespaçada — leitura de livro-caixa,
+   números alinhados, sem ambiguidade entre 1/l/I em valores grandes. */
+.stat-value, .lrp-value, .desp-item span:last-child,
+.money-pos, .money-neg, .money-zero, .info-row-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ===================== LOGIN ===================== */
 #login-screen {
   display: flex;
@@ -80,7 +90,9 @@ body {
   justify-content: center;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,0.055) 1px, transparent 0) 0 0/28px 28px,
+    var(--bg);
   position: relative;
   overflow: hidden;
   padding: 20px;
@@ -90,16 +102,26 @@ body {
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--samsung-blue-dk), var(--samsung-blue), var(--samsung-blue-lt));
+  background: var(--accent-grad);
+}
+#login-screen::after {
+  content: '';
+  position: absolute;
+  width: 560px; height: 560px; border-radius: 50%;
+  top: 50%; left: 50%; transform: translate(-50%,-55%);
+  background: radial-gradient(circle, rgba(59,91,219,0.14) 0%, rgba(59,91,219,0) 70%);
+  pointer-events: none;
 }
 
 .login-box {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 40px 36px;
   width: 100%;
   max-width: 400px;
+  position: relative;
+  box-shadow: 0 24px 60px -24px rgba(0,0,0,0.6);
 }
 
 .login-logo {
@@ -110,16 +132,18 @@ body {
 }
 .login-logo-icon {
   width: 42px; height: 42px;
-  background: var(--samsung-blue);
-  border-radius: 2px;
+  background: var(--accent-grad);
+  border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 15px; color: #fff;
+  font-family: var(--font-mono);
   letter-spacing: -0.5px; flex-shrink: 0;
+  box-shadow: 0 6px 16px -4px rgba(20,40,160,0.55);
 }
 .login-logo-name { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
-.login-logo-sub  { font-size: 11px; color: var(--text2); }
+.login-logo-sub  { font-size: 11px; color: var(--text2); font-family: var(--font-mono); letter-spacing: 0.3px; }
 
-.login-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; letter-spacing: -0.3px; }
+.login-title { font-size: 21px; font-weight: 600; margin-bottom: 4px; letter-spacing: -0.4px; }
 .login-sub   { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
 .form-group  { margin-bottom: 16px; }
 
@@ -131,22 +155,23 @@ body {
 
 .form-input {
   width: 100%; background: var(--samsung-grey2);
-  border: 1px solid var(--border); border-radius: 2px;
+  border: 1px solid var(--border); border-radius: 4px;
   padding: 12px 14px; color: var(--text);
   font-family: 'Inter', sans-serif; font-size: 16px; /* 16px evita zoom no iOS */
-  outline: none; transition: border-color 0.15s;
+  outline: none; transition: border-color 0.15s, box-shadow 0.15s;
 }
-.form-input:focus { border-color: var(--samsung-blue); }
+.form-input:focus { border-color: var(--samsung-blue-lt); box-shadow: 0 0 0 3px rgba(59,91,219,0.18); }
 
 .btn-login {
-  width: 100%; background: var(--samsung-blue);
-  color: #fff; border: none; border-radius: 2px;
+  width: 100%; background: var(--accent-grad);
+  color: #fff; border: none; border-radius: 4px;
   padding: 14px; font-family: 'Inter', sans-serif;
   font-size: 15px; font-weight: 600; cursor: pointer;
   margin-top: 8px; letter-spacing: 0.3px;
-  transition: background 0.15s; min-height: 48px;
+  transition: filter 0.15s, transform 0.1s; min-height: 48px;
 }
-.btn-login:hover, .btn-login:active { background: var(--samsung-blue-lt); }
+.btn-login:hover { filter: brightness(1.12); }
+.btn-login:active { filter: brightness(0.95); transform: scale(0.995); }
 
 .login-error {
   background: rgba(255,77,77,0.08); border: 1px solid rgba(255,77,77,0.25);
@@ -174,7 +199,7 @@ body {
   content: '';
   position: absolute;
   top: 0; left: 0; right: 0; height: 3px;
-  background: linear-gradient(90deg, var(--samsung-blue-dk), var(--samsung-blue-lt));
+  background: var(--accent-grad);
 }
 
 .hamburger {
@@ -200,9 +225,9 @@ body {
   display: flex; align-items: center; gap: 8px; flex: 1;
 }
 .topbar-logo-icon {
-  width: 28px; height: 28px; background: var(--samsung-blue);
-  border-radius: 2px; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 11px; color: #fff; flex-shrink: 0;
+  width: 28px; height: 28px; background: var(--accent-grad);
+  border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 11px; color: #fff; font-family: var(--font-mono); flex-shrink: 0;
 }
 .topbar-logo-name { font-size: 14px; font-weight: 600; letter-spacing: -0.2px; }
 
@@ -226,7 +251,7 @@ body {
 .sidebar::before {
   content: '';
   display: block; height: 3px; flex-shrink: 0;
-  background: linear-gradient(90deg, var(--samsung-blue-dk), var(--samsung-blue-lt));
+  background: var(--accent-grad);
 }
 
 .sidebar-logo {
@@ -235,13 +260,14 @@ body {
   display: flex; align-items: center; gap: 10px;
 }
 .sidebar-logo-icon {
-  width: 30px; height: 30px; background: var(--samsung-blue);
-  border-radius: 2px; display: flex; align-items: center;
+  width: 30px; height: 30px; background: var(--accent-grad);
+  border-radius: 7px; display: flex; align-items: center;
   justify-content: center; font-weight: 700; font-size: 12px;
-  color: #fff; flex-shrink: 0; letter-spacing: -0.5px;
+  color: #fff; flex-shrink: 0; letter-spacing: -0.5px; font-family: var(--font-mono);
+  box-shadow: 0 4px 10px -3px rgba(20,40,160,0.6);
 }
 .sidebar-logo-name { font-size: 14px; font-weight: 600; letter-spacing: -0.2px; }
-.sidebar-logo-sub  { font-size: 10px; color: var(--text2); }
+.sidebar-logo-sub  { font-size: 10px; color: var(--text2); font-family: var(--font-mono); letter-spacing: 0.2px; }
 
 .sidebar-nav { flex: 1; padding: 10px 8px; overflow-y: auto; }
 
@@ -272,7 +298,7 @@ body {
   display: flex; align-items: center; gap: 9px; padding: 8px 10px;
 }
 .user-avatar {
-  width: 28px; height: 28px; background: var(--samsung-blue);
+  width: 28px; height: 28px; background: var(--accent-grad);
   border-radius: 50%; display: flex; align-items: center;
   justify-content: center; font-size: 11px; font-weight: 600;
   color: #fff; flex-shrink: 0;
@@ -330,24 +356,34 @@ body {
 }
 .stat-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-top: 2px solid var(--samsung-blue); border-radius: 2px;
-  padding: 16px 18px;
+  border-radius: 6px; padding: 16px 18px 17px;
+  position: relative; overflow: hidden;
+  transition: border-color 0.15s;
 }
-.stat-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: 0.3px; margin-bottom: 8px; text-transform: uppercase; }
-.stat-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.stat-card::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px;
+  background: var(--samsung-grey4); border-radius: 2px; transition: background 0.15s;
+}
+.stat-card:hover { border-color: var(--samsung-grey4); }
+.stat-card:hover::before { background: var(--samsung-blue-lt); }
+.stat-label {
+  font-size: 10px; color: var(--text2); font-weight: 600; letter-spacing: 0.8px;
+  margin-bottom: 10px; text-transform: uppercase; font-family: var(--font-mono);
+}
+.stat-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .stat-label-row .stat-label { margin-bottom: 0; }
-.stat-value { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+.stat-value { font-size: 23px; font-weight: 600; letter-spacing: -0.3px; }
 .stat-value.positive { color: var(--green); }
 .stat-value.negative { color: var(--red); }
 .stat-value.blue     { color: var(--samsung-blue-lt); }
-.stat-change { font-size: 11px; color: var(--text3); margin-top: 4px; }
+.stat-change { font-size: 11px; color: var(--text3); margin-top: 5px; font-family: var(--font-mono); }
 
 .despesas-toggle {
   background: none; border: none; cursor: pointer; padding: 2px 5px;
   color: var(--text3); font-size: 11px; line-height: 1; border-radius: 2px;
   transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
-.despesas-toggle:hover { color: var(--text1); background: var(--surface2); }
+.despesas-toggle:hover { color: var(--text); background: var(--surface2); }
 .despesas-toggle[aria-expanded="true"] { transform: rotate(180deg); }
 .despesas-detail {
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
@@ -355,37 +391,42 @@ body {
 }
 .despesas-detail[hidden] { display: none; }
 .desp-item { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--text2); }
-.desp-item span:last-child { color: var(--text1); font-weight: 500; white-space: nowrap; }
+.desp-item span:last-child { color: var(--text); font-weight: 500; white-space: nowrap; }
 .desp-item.desp-total { border-top: 1px solid var(--border); margin-top: 2px; padding-top: 5px; font-weight: 600; }
-.desp-item.desp-total span { color: var(--text1); }
+.desp-item.desp-total span { color: var(--text); }
 
 /* ===================== LUCRO REAL BADGE ===================== */
 .lucro-real-pill {
   display: flex; align-items: center; gap: 10px;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 2px; padding: 7px 14px; min-height: 36px;
+  border-radius: 6px; padding: 7px 14px; min-height: 36px;
+  position: relative; overflow: hidden;
 }
-.lucro-real-pill .lrp-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap; }
-.lucro-real-pill .lrp-value { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; }
-.lucro-real-pill.ok   { border-top: 2px solid var(--green); }
-.lucro-real-pill.bad  { border-top: 2px solid var(--red); }
+.lucro-real-pill::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--samsung-grey4);
+}
+.lucro-real-pill .lrp-label { font-size: 10.5px; color: var(--text2); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; font-family: var(--font-mono); }
+.lucro-real-pill .lrp-value { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; white-space: nowrap; }
+.lucro-real-pill.ok::before   { background: var(--green); }
+.lucro-real-pill.bad::before  { background: var(--red); }
 .lucro-real-pill .lrp-value.positive { color: var(--green); }
 .lucro-real-pill .lrp-value.negative { color: var(--red); }
 
 /* ===================== SELECTS ===================== */
 .select-styled {
   background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 2px; padding: 7px 12px;
+  border-radius: 5px; padding: 7px 12px;
   color: var(--text); font-family: 'Inter', sans-serif;
   font-size: 13px; outline: none; cursor: pointer;
   min-height: 36px;
 }
-.select-styled:focus { border-color: var(--samsung-blue); }
+.select-styled:focus { border-color: var(--samsung-blue-lt); }
 
 /* ===================== TABLE ===================== */
 .table-wrap {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 2px; overflow: hidden;
+  border-radius: 6px; overflow: hidden;
 }
 .table-header-bar {
   display: flex; align-items: center;
@@ -398,11 +439,11 @@ body {
 
 .table-search {
   background: var(--samsung-grey3); border: 1px solid var(--border);
-  border-radius: 2px; padding: 8px 10px; color: var(--text);
+  border-radius: 5px; padding: 8px 10px; color: var(--text);
   font-family: 'Inter', sans-serif; font-size: 14px;
   outline: none; width: 220px; min-height: 36px;
 }
-.table-search:focus { border-color: var(--samsung-blue); }
+.table-search:focus { border-color: var(--samsung-blue-lt); }
 
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
@@ -441,8 +482,12 @@ body {
 /* ===================== INFO CARD ===================== */
 .info-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-top: 2px solid var(--samsung-blue); border-radius: 2px;
-  padding: 18px 20px;
+  border-radius: 6px; padding: 18px 20px;
+  position: relative; overflow: hidden;
+}
+.info-card::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px;
+  background: var(--samsung-blue-lt); border-radius: 2px;
 }
 .info-card-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
 .info-row {
@@ -484,14 +529,20 @@ body {
 }
 .semana-card {
   background: var(--surface); border: 1px solid var(--border);
-  border-top: 2px solid transparent; border-radius: 2px;
-  padding: 12px 14px; cursor: pointer; transition: border-top-color 0.15s;
+  border-radius: 6px; position: relative; overflow: hidden;
+  padding: 12px 14px; cursor: pointer; transition: border-color 0.15s, background 0.15s;
 }
-.semana-card:hover, .semana-card:active { border-top-color: var(--samsung-blue-lt); }
-.semana-card.active { border-top-color: var(--samsung-blue); background: rgba(20,40,160,0.08); }
-.semana-title { font-size: 10px; font-weight: 600; color: var(--text2); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+.semana-card::before {
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px;
+  background: transparent; border-radius: 2px; transition: background 0.15s;
+}
+.semana-card:hover, .semana-card:active { border-color: var(--samsung-grey4); }
+.semana-card:hover::before { background: var(--samsung-blue-lt); }
+.semana-card.active { background: rgba(59,91,219,0.1); border-color: rgba(59,91,219,0.3); }
+.semana-card.active::before { background: var(--samsung-blue-lt); }
+.semana-title { font-size: 10px; font-weight: 600; color: var(--text2); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; font-family: var(--font-mono); }
 .semana-card.active .semana-title { color: var(--samsung-blue-lt); }
-.semana-value { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+.semana-value { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; font-family: var(--font-mono); }
 .semana-count { font-size: 11px; color: var(--text3); margin-top: 2px; }
 
 /* ===================== PAGINATION ===================== */
@@ -504,11 +555,11 @@ body {
 .pagination-btns { display: flex; gap: 6px; }
 .btn-page {
   background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 2px; padding: 6px 12px; color: var(--text);
+  border-radius: 5px; padding: 6px 12px; color: var(--text);
   font-size: 12px; cursor: pointer; font-family: 'Inter', sans-serif;
   min-height: 36px;
 }
-.btn-page:hover:not(:disabled) { border-color: var(--samsung-blue); color: var(--samsung-blue-lt); }
+.btn-page:hover:not(:disabled) { border-color: var(--samsung-blue-lt); color: var(--samsung-blue-lt); }
 .btn-page:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ===================== PWA INSTALL BANNER ===================== */
