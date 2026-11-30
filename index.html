@@ -989,7 +989,7 @@ document.addEventListener('keydown', e => {
 
 // ===================== LOGIN (único, feito no painel ABC SAM) =====================
 // Esta página só abre dentro do painel (iframe) e só para admin, validado no servidor.
-const BACKEND = 'https://abc-sam-backend.onrender.com';
+const BACKEND = 'https://abcsam.pythonanywhere.com';
 const EMBED = new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window;
 let currentUser = null;
 
