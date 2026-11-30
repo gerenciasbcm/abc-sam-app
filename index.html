@@ -334,11 +334,30 @@ body {
   padding: 16px 18px;
 }
 .stat-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: 0.3px; margin-bottom: 8px; text-transform: uppercase; }
+.stat-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.stat-label-row .stat-label { margin-bottom: 0; }
 .stat-value { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
 .stat-value.positive { color: var(--green); }
 .stat-value.negative { color: var(--red); }
 .stat-value.blue     { color: var(--samsung-blue-lt); }
 .stat-change { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+.despesas-toggle {
+  background: none; border: none; cursor: pointer; padding: 2px 5px;
+  color: var(--text3); font-size: 11px; line-height: 1; border-radius: 2px;
+  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.despesas-toggle:hover { color: var(--text1); background: var(--surface2); }
+.despesas-toggle[aria-expanded="true"] { transform: rotate(180deg); }
+.despesas-detail {
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.despesas-detail[hidden] { display: none; }
+.desp-item { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--text2); }
+.desp-item span:last-child { color: var(--text1); font-weight: 500; white-space: nowrap; }
+.desp-item.desp-total { border-top: 1px solid var(--border); margin-top: 2px; padding-top: 5px; font-weight: 600; }
+.desp-item.desp-total span { color: var(--text1); }
 
 /* ===================== LUCRO REAL BADGE ===================== */
 .lucro-real-pill {
@@ -1026,7 +1045,11 @@ async function fetchSheet(range) {
 // ===================== HELPERS =====================
 function parseNum(s) {
   if (!s || s === '—' || s === '') return 0;
-  return parseFloat(s.replace('R$','').replace(/\./g,'').replace(',','.').trim()) || 0;
+  // Remove "R$" e TODOS os espaços (inclusive o espaço que sobra entre o
+  // sinal de menos e o número em valores negativos tipo "-R$ 45.414,73",
+  // que quebrava parseFloat e fazia o valor virar 0).
+  const cleaned = s.toString().replace(/R\$/g, '').replace(/\s+/g, '');
+  return parseFloat(cleaned.replace(/\./g, '').replace(',', '.')) || 0;
 }
 
 function fmtBRL(n) {
@@ -1226,19 +1249,67 @@ function renderMiniStats(gridId, data) {
   `;
 }
 
-function renderDashStats(data, resumo) {
+function renderDashStats(data, resumo, despesasDetalhe) {
   const receita = data.reduce((s,r)=>s+parseNum(r[11]),0);
   const custo   = data.reduce((s,r)=>s+parseNum(r[6]),0);
   const lucro   = data.reduce((s,r)=>s+parseNum(r[12]),0);
   const despesasHtml = resumo
     ? `<div class="stat-value negative">${fmtBRLPlain(resumo.despesas)}</div><div class="stat-change">Caixa + Itaú + Stone (real)</div>`
     : `<div class="stat-value" style="color:var(--text2)">—</div><div class="stat-change">Ver planilha CAIXA</div>`;
+  const detailHtml = (despesasDetalhe && despesasDetalhe.itens.length)
+    ? despesasDetalhe.itens.map(it => `<div class="desp-item"><span>${it.categoria}</span><span>${it.valorTxt}</span></div>`).join('')
+      + (despesasDetalhe.total != null ? `<div class="desp-item desp-total"><span>Total</span><span>${despesasDetalhe.total}</span></div>` : '')
+    : '<div class="desp-item" style="color:var(--text3)">Detalhe indisponível.</div>';
   document.getElementById('stats-grid').innerHTML = `
     <div class="stat-card"><div class="stat-label">Receita bruta</div><div class="stat-value blue">${fmtBRLPlain(receita)}</div></div>
     <div class="stat-card"><div class="stat-label">Custo das peças</div><div class="stat-value negative">${fmtBRLPlain(custo)}</div></div>
-    <div class="stat-card"><div class="stat-label">Despesas</div>${despesasHtml}</div>
+    <div class="stat-card">
+      <div class="stat-label-row">
+        <div class="stat-label">Despesas</div>
+        <button type="button" class="despesas-toggle" id="despesas-toggle" aria-expanded="false" title="Ver detalhe das despesas da loja">▾</button>
+      </div>
+      ${despesasHtml}
+      <div class="despesas-detail" id="despesas-detail" hidden>${detailHtml}</div>
+    </div>
     <div class="stat-card"><div class="stat-label">Lucro das OS</div><div class="stat-value ${lucro>=0?'positive':'negative'}">${fmtBRLPlain(lucro)}</div></div>
   `;
+}
+
+// Toggle do detalhe de despesas — delegado no container (que não é recriado
+// entre carregamentos, só o conteúdo interno é, então o listener sobrevive).
+document.getElementById('stats-grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('#despesas-toggle');
+  if (!btn) return;
+  const detail = document.getElementById('despesas-detail');
+  if (!detail) return;
+  const show = detail.hasAttribute('hidden');
+  if (show) {
+    detail.removeAttribute('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+  } else {
+    detail.setAttribute('hidden', '');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+});
+
+// Busca, na aba do mês (seção "4. DESPESAS DA LOJA"), a lista de categorias de
+// despesa e seus valores, para o detalhe expansível do card Despesas na dash.
+async function fetchDespesasDetalhe(monthKey) {
+  const sheetName = monthKey === 'OUTUBRO' ? 'CUSTO OPERACIONAL OUTUBRO' : 'CUSTO OPERACIONAL NOVEMBRO';
+  const rows = await fetchSheet(`${sheetName}!A1:G500`);
+  const startIdx = rows.findIndex(r => r[0] && r[0].toString().trim().startsWith('4. DESPESAS DA LOJA'));
+  if (startIdx < 0) return null;
+  const itens = [];
+  let total = null;
+  for (let i = startIdx + 2; i < rows.length; i++) { // +2 pula o cabeçalho "Categoria"/"Valor"
+    const r = rows[i];
+    if (!r || !r[0]) break;
+    const label = r[0].toString().trim();
+    const valorTxt = (r[6] || '—').toString();
+    if (/^total/i.test(label)) { total = valorTxt; break; }
+    itens.push({ categoria: label, valorTxt });
+  }
+  return { itens, total };
 }
 
 const DASH_MONTH_LABELS = { NOVEMBRO: 'Novembro 2026', OUTUBRO: 'Outubro 2026' };
@@ -1290,11 +1361,12 @@ async function loadDashboard(month) {
   const lrpVal = document.querySelector('#dash-lucro-real .lrp-value');
   if (lrpVal) lrpVal.innerHTML = '<div class="spinner"></div>';
   try {
-    const [data, resumo] = await Promise.all([
+    const [data, resumo, despesasDetalhe] = await Promise.all([
       month === 'OUTUBRO' ? loadOut() : loadNov(),
       fetchResumoMesInfo(month).catch(() => null),
+      fetchDespesasDetalhe(month).catch(() => null),
     ]);
-    renderDashStats(data, resumo);
+    renderDashStats(data, resumo, despesasDetalhe);
     renderLucroReal(resumo);
     storeAndBuildTable(data,'dash-table-container',null,'dash-search','dash-count',osColumns);
     subEl.textContent = `${label} · ${data.length} registros`;
