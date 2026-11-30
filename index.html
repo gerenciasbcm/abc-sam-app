@@ -340,6 +340,19 @@ body {
 .stat-value.blue     { color: var(--samsung-blue-lt); }
 .stat-change { font-size: 11px; color: var(--text3); margin-top: 4px; }
 
+/* ===================== LUCRO REAL BADGE ===================== */
+.lucro-real-pill {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 2px; padding: 7px 14px; min-height: 36px;
+}
+.lucro-real-pill .lrp-label { font-size: 11px; color: var(--text2); font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap; }
+.lucro-real-pill .lrp-value { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; }
+.lucro-real-pill.ok   { border-top: 2px solid var(--green); }
+.lucro-real-pill.bad  { border-top: 2px solid var(--red); }
+.lucro-real-pill .lrp-value.positive { color: var(--green); }
+.lucro-real-pill .lrp-value.negative { color: var(--red); }
+
 /* ===================== SELECTS ===================== */
 .select-styled {
   background: var(--surface2); border: 1px solid var(--border);
@@ -546,6 +559,9 @@ body {
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat-value { font-size: 16px; }
 
+  /* Lucro real pill full width on mobile */
+  .lucro-real-pill { width: 100%; justify-content: space-between; }
+
   /* Resumo single col */
   .resumo-grid { grid-template-columns: 1fr; }
 
@@ -676,6 +692,10 @@ body {
           <div class="page-sub" id="dash-sub">Carregando dados da planilha...</div>
         </div>
         <div class="header-actions">
+          <div class="lucro-real-pill" id="dash-lucro-real">
+            <span class="lrp-label">Lucro líquido real</span>
+            <span class="lrp-value"><div class="spinner"></div></span>
+          </div>
           <select class="select-styled" id="dash-mes">
             <option value="NOVEMBRO">Novembro 2026</option>
             <option value="OUTUBRO">Outubro 2026</option>
@@ -1206,28 +1226,76 @@ function renderMiniStats(gridId, data) {
   `;
 }
 
-function renderDashStats(data) {
+function renderDashStats(data, resumo) {
   const receita = data.reduce((s,r)=>s+parseNum(r[11]),0);
   const custo   = data.reduce((s,r)=>s+parseNum(r[6]),0);
   const lucro   = data.reduce((s,r)=>s+parseNum(r[12]),0);
+  const despesasHtml = resumo
+    ? `<div class="stat-value negative">${fmtBRLPlain(resumo.despesas)}</div><div class="stat-change">Caixa + Itaú + Stone (real)</div>`
+    : `<div class="stat-value" style="color:var(--text2)">—</div><div class="stat-change">Ver planilha CAIXA</div>`;
   document.getElementById('stats-grid').innerHTML = `
     <div class="stat-card"><div class="stat-label">Receita bruta</div><div class="stat-value blue">${fmtBRLPlain(receita)}</div></div>
     <div class="stat-card"><div class="stat-label">Custo das peças</div><div class="stat-value negative">${fmtBRLPlain(custo)}</div></div>
-    <div class="stat-card"><div class="stat-label">Despesas</div><div class="stat-value" style="color:var(--text2)">—</div><div class="stat-change">Ver planilha CAIXA</div></div>
+    <div class="stat-card"><div class="stat-label">Despesas</div>${despesasHtml}</div>
     <div class="stat-card"><div class="stat-label">Lucro das OS</div><div class="stat-value ${lucro>=0?'positive':'negative'}">${fmtBRLPlain(lucro)}</div></div>
   `;
 }
 
 const DASH_MONTH_LABELS = { NOVEMBRO: 'Novembro 2026', OUTUBRO: 'Outubro 2026' };
 
+// Busca, na aba RESUMO GERAL, a linha do mês pedido e devolve as despesas reais
+// e o "Resultado (entradas - saídas)" = lucro líquido real do mês (já descontando
+// custo de peças e despesas da loja) — é a fórmula oficial, não uma estimativa.
+async function fetchResumoMesInfo(monthKey) {
+  const wanted = monthKey === 'OUTUBRO' ? 'outubro' : 'novembro';
+  const rows = await fetchSheet('RESUMO GERAL!A1:Q20');
+  const headerIdx = rows.findIndex(r => r[0] === 'Mês');
+  if (headerIdx < 0) return null;
+  const header = rows[headerIdx];
+  const colDespesas  = header.indexOf('Outras saídas (despesas, boletos, estornos)');
+  const colResultado = header.indexOf('Resultado (entradas - saídas)');
+  if (colDespesas < 0 || colResultado < 0) return null;
+  for (let i = headerIdx + 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r[0]) continue;
+    if (/^total$/i.test(r[0].trim())) break;
+    if (r[0].toLowerCase().startsWith(wanted)) {
+      return { despesas: parseNum(r[colDespesas]), resultado: parseNum(r[colResultado]), rotulo: r[0] };
+    }
+  }
+  return null;
+}
+
+function renderLucroReal(resumo) {
+  const pill = document.getElementById('dash-lucro-real');
+  const valEl = pill.querySelector('.lrp-value');
+  if (!resumo) {
+    pill.classList.remove('ok','bad');
+    valEl.innerHTML = '<span style="color:var(--text3)">—</span>';
+    return;
+  }
+  const ok = resumo.resultado >= 0;
+  pill.classList.toggle('ok', ok);
+  pill.classList.toggle('bad', !ok);
+  valEl.className = `lrp-value ${ok ? 'positive' : 'negative'}`;
+  valEl.textContent = fmtBRLPlain(resumo.resultado);
+  pill.title = resumo.rotulo.includes('parcial') ? `${resumo.rotulo} — valor ainda parcial` : resumo.rotulo;
+}
+
 async function loadDashboard(month) {
   const subEl = document.getElementById('dash-sub');
   const label = DASH_MONTH_LABELS[month] || DASH_MONTH_LABELS.NOVEMBRO;
   subEl.textContent = 'Carregando dados da planilha...';
   document.getElementById('stats-grid').querySelectorAll('.stat-value').forEach(el => el.innerHTML = '<div class="spinner"></div>');
+  const lrpVal = document.querySelector('#dash-lucro-real .lrp-value');
+  if (lrpVal) lrpVal.innerHTML = '<div class="spinner"></div>';
   try {
-    const data = month === 'OUTUBRO' ? await loadOut() : await loadNov();
-    renderDashStats(data);
+    const [data, resumo] = await Promise.all([
+      month === 'OUTUBRO' ? loadOut() : loadNov(),
+      fetchResumoMesInfo(month).catch(() => null),
+    ]);
+    renderDashStats(data, resumo);
+    renderLucroReal(resumo);
     storeAndBuildTable(data,'dash-table-container',null,'dash-search','dash-count',osColumns);
     subEl.textContent = `${label} · ${data.length} registros`;
   } catch(err) {
@@ -1237,6 +1305,7 @@ async function loadDashboard(month) {
       : `Erro ao carregar dados.<br><small style="font-size:11px;color:var(--text3)">${err.message}</small>`;
     document.getElementById('dash-table-container').innerHTML = `<div class="loading-state" style="color:var(--red)">${msg}</div>`;
     document.getElementById('stats-grid').querySelectorAll('.stat-value').forEach(el => { if (el.querySelector('.spinner')) el.innerHTML = '<span style="color:var(--text3)">—</span>'; });
+    if (lrpVal && lrpVal.querySelector('.spinner')) lrpVal.innerHTML = '<span style="color:var(--text3)">—</span>';
     subEl.textContent = label;
   }
 }
