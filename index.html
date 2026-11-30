@@ -895,11 +895,6 @@ body {
 const API_KEY  = 'AIzaSyATiQe9d-tY24uovjJayTTUVbzvtXE4gtc';
 const SHEET_ID = '1oitgY0ktqJs32Uk0YIZDRFUxC1PWe1OHnfKLsry3Scg';
 
-const USERS = [
-  { user: 'marlon',         pass: '@Lon997877268', name: 'Marlon' },
-  { user: 'vorell capital', pass: 'Novasenha2026',  name: 'Vorell Capital' },
-  { user: 'sandro',         pass: 'Novasenha2026',  name: 'Sandro' },
-];
 
 // ===================== PWA MANIFEST =====================
 (function() {
@@ -992,20 +987,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSidebar();
 });
 
-// ===================== LOGIN =====================
+// ===================== LOGIN (único, feito no painel ABC SAM) =====================
+// Esta página só abre dentro do painel (iframe) e só para admin, validado no servidor.
+const BACKEND = 'https://abc-sam-backend.onrender.com';
+const EMBED = new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window;
 let currentUser = null;
-const SESSION_KEY  = 'abcsam_session';
-const SESSION_DAYS = 30;
 
-function saveSession(found) {
-  try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ user: found.user, exp: Date.now() + SESSION_DAYS*24*60*60*1000 }));
-  } catch(e) {}
-}
-
-function clearSession() {
-  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
-}
+if (!EMBED) { location.replace('operacional.html'); }
 
 function enterApp(found) {
   currentUser = found;
@@ -1016,48 +1004,23 @@ function enterApp(found) {
   initApp();
 }
 
-function trySessionRestore() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return;
-    const saved = JSON.parse(raw);
-    if (!saved || !saved.user || !saved.exp || Date.now() > saved.exp) { clearSession(); return; }
-    const found = USERS.find(x => x.user === saved.user);
-    if (found) enterApp(found); else clearSession();
-  } catch(e) { clearSession(); }
+if (EMBED) {
+  document.getElementById('login-screen').style.display = 'none';
+  const bottom = document.querySelector('.sidebar-bottom');
+  if (bottom) bottom.style.display = 'none';
+  window.addEventListener('message', async (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'abc-token' || currentUser) return;
+    try {
+      const r = await fetch(BACKEND + '/api/auth/me', { headers: { Authorization: 'Bearer ' + ev.data.token } });
+      const me = await r.json();
+      if (!r.ok || (me.perfil_slug || me.perfil) !== 'admin') throw new Error('sem acesso');
+      enterApp({ name: me.nome || 'Admin' });
+    } catch (e) {
+      document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif;color:#aaa">Sem permissão para ver o fechamento.</p>';
+    }
+  });
+  window.parent.postMessage({ type: 'abc-ready' }, location.origin);
 }
-
-document.getElementById('btn-login').addEventListener('click', doLogin);
-document.getElementById('input-pass').addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
-document.getElementById('input-user').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('input-pass').focus(); });
-
-function doLogin() {
-  const u = document.getElementById('input-user').value.trim().toLowerCase();
-  const p = document.getElementById('input-pass').value;
-  const found = USERS.find(x => x.user === u && x.pass === p);
-  if (found) {
-    saveSession(found);
-    enterApp(found);
-  } else {
-    document.getElementById('login-error').style.display = 'block';
-    document.getElementById('input-pass').select();
-  }
-}
-
-document.getElementById('btn-logout').addEventListener('click', () => {
-  currentUser = null;
-  clearSession();
-  document.getElementById('app-screen').style.display   = 'none';
-  document.getElementById('login-screen').style.display = 'flex';
-  document.getElementById('input-pass').value = '';
-  document.getElementById('login-error').style.display = 'none';
-  closeSidebar();
-  Object.keys(loaded).forEach(k => delete loaded[k]);
-  novLoaded = false; outLoaded = false; novData = []; outData = [];
-  cache = {}; tableState = {};
-});
-
-trySessionRestore();
 
 // ===================== NAV =====================
 const PAGE_TITLES = {
