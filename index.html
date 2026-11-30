@@ -1363,11 +1363,13 @@ async function renderDecidir() {
 }
 
 async function renderPecas() {
-  const data = await loadNov();
+  const mes = document.getElementById('pecas-mes').value;
+  const abbr = mes === 'OUTUBRO' ? 'Out' : 'Nov';
+  const data = mes === 'OUTUBRO' ? await loadOut() : await loadNov();
   const semanas = {1:[],2:[],3:[],4:[],5:[]};
   data.forEach(r => { const w=getWeek(r[0]); if(semanas[w]) semanas[w].push(r); });
 
-  const labels = {1:'01–07 Nov',2:'08–14 Nov',3:'15–21 Nov',4:'22–28 Nov',5:'29+ Nov'};
+  const labels = {1:`01–07 ${abbr}`,2:`08–14 ${abbr}`,3:`15–21 ${abbr}`,4:`22–28 ${abbr}`,5:`29+ ${abbr}`};
   let selectedSemana = 0;
 
   function renderGrid() {
