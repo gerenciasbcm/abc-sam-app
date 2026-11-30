@@ -972,8 +972,32 @@ async function api(method, path, body) {
   if (body)  opts.body = JSON.stringify(body);
   const r = await fetch(API + path, opts);
   const j = await r.json();
+  if (r.status === 401 && TOKEN) { limparSessao(); logout(); throw new Error('Sessão expirada. Entre novamente.'); }
   if (!r.ok) throw new Error(j.erro || r.statusText);
   return j;
+}
+
+// ── Sessão (mantém o login ao atualizar a página) ───────────────────────────
+const SESSAO_KEY = 'abcsam_op_sessao';
+function salvarSessao() {
+  try { localStorage.setItem(SESSAO_KEY, JSON.stringify({ token: TOKEN, usuario: USUARIO })); } catch(e) {}
+}
+function limparSessao() {
+  try { localStorage.removeItem(SESSAO_KEY); } catch(e) {}
+}
+async function restaurarSessao() {
+  try {
+    const raw = localStorage.getItem(SESSAO_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (!s || !s.token || !s.usuario) { limparSessao(); return; }
+    TOKEN = s.token;
+    const me = await api('GET', '/api/auth/me');
+    USUARIO = { ...s.usuario, nome: me.nome, perfil: me.perfil_slug, perfil_nome: me.perfil_nome, primeiro_acesso: false };
+    iniciarApp();
+  } catch(e) {
+    TOKEN = null; USUARIO = null; limparSessao();
+  }
 }
 
 function toast(msg, tipo = 'ok') {
@@ -1078,12 +1102,13 @@ function iniciarApp() {
   document.getElementById('topbar-nome').textContent   = USUARIO.nome;
   document.getElementById('topbar-perfil').textContent = USUARIO.perfil_nome;
 
+  salvarSessao();
   construirSidebar();
   navegarPara('dashboard');
 }
 
 function logout() {
-  TOKEN = null; USUARIO = null;
+  TOKEN = null; USUARIO = null; limparSessao();
   document.getElementById('app-screen').style.display   = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('inp-pass').value = '';
@@ -1791,6 +1816,9 @@ document.addEventListener('keydown', e => {
     document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
   }
 });
+
+// ── Ao abrir a página: tenta retomar o login salvo ──
+restaurarSessao();
 </script>
 </body>
 </html>
